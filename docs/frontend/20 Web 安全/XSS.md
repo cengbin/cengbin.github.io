@@ -115,9 +115,7 @@ https://example.com/page.html#<img src=x onerror="alert(document.cookie)">
 
 ## XSS 防御措施
 
-1. **输入验证和过滤**：验证用户输入并过滤特殊字符。
-
-2. **输出编码**：在输出用户提供的内容时进行 HTML 编码。
+2. **输出转义**：在输出用户提供的内容时进行 HTML 输出转义。
    ```javascript
    function htmlEncode(str) {
      return String(str)
@@ -138,11 +136,6 @@ https://example.com/page.html#<img src=x onerror="alert(document.cookie)">
    ```
    Set-Cookie: sessionid=abc123; HttpOnly; Secure
    ```
-
-5. **使用现代框架**：如 React、Vue 等，它们默认会对输出进行转义。
-
-6. **定期进行安全审计和渗透测试**：检测和修复潜在的 XSS 漏洞。
-
 ## 总结
 
 XSS 攻击是一种严重的安全威胁，可能导致用户数据泄露、账户被劫持等严重后果。开发人员应该了解不同类型的 XSS 攻击及其防御措施，确保应用程序的安全性。通过实施适当的输入验证、输出编码和其他安全措施，可以有效地防止 XSS 攻击。
