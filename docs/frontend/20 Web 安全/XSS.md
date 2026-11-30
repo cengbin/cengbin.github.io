@@ -115,24 +115,92 @@ https://example.com/page.html#<img src=x onerror="alert(document.cookie)">
 
 ## XSS 防御措施
 
-2. **输出转义**：在输出用户提供的内容时进行 HTML 输出转义。
-   ```javascript
-   function htmlEncode(str) {
-     return String(str)
-       .replace(/&/g, '&amp;')
-       .replace(/</g, '&lt;')
-       .replace(/>/g, '&gt;')
-       .replace(/"/g, '&quot;')
-       .replace(/'/g, '&#39;');
-   }
-   ```
+1. **输出转义**：在输出用户提供的内容时进行 HTML 输出转义。
 
-3. **使用内容安全策略（CSP）**：限制可执行脚本的来源。
+渲染用户输入时，需要根据展示方式处理内容：**纯文本使用 `textContent` 或 React 的 `{text}`；通过 `innerHTML` 展示时，需要对其中的用户文本进行 HTML 转义。**
+
+例如，用户输入：
+
+```js
+const text = `hello, <div>图片<img src="https://static-kf-public.seasungames.cn/im/backend/e4e7c050-5081-48d4-a770-ec6d1f0058fb.jpg2" alt="" onerror="alert(1);"></div>`;
+```
+
+**直接设置 `innerHTML`**
+
+```js
+div.innerHTML = text;
+```
+
+浏览器会将 `<div>`、`<img>` 解析为真实元素，并尝试加载图片。如果图片加载失败，且页面安全策略允许执行内联事件，`onerror` 中的 `alert(1)` 就可能执行，造成 XSS。
+
+**转义后设置 `innerHTML`**
+
+HTML 转义会将特殊字符转换为对应的字符实体：
+
+| 原字符 | 转义结果 |
+|---|---|
+| `&` | `&amp;` |
+| `<` | `&lt;` |
+| `>` | `&gt;` |
+| `"` | `&quot;` |
+| `'` | `&#39;` |
+
+```js
+// 转义 HTML 特殊字符
+function htmlEncode(str) {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+div.innerHTML = htmlEncode(text);
+```
+
+例如，`<div>` 会变为 `&lt;div&gt;`。浏览器解析时，会将它显示为文字 `<div>`，不会再将解析出的 `<` 当作标签起始符。因此，图片标签不会生效，`onerror` 也不会执行。
+
+**作为纯文本展示**
+
+如果只需要原样展示用户输入，可以直接使用：
+
+```js
+div.textContent = text;
+
+// innerText 也可以作为文本展示
+div.innerText = text;
+```
+
+React 中对应的写法是：
+
+```tsx
+<div className="text-content plain-text-content">{text}</div>
+```
+
+这些方式不会将字符串解析为 HTML，因此无需手动进行 HTML 转义。提前转义反而会使 `&lt;` 等实体文本直接显示出来。
+
+**Markdown 展示**
+
+使用 `marked` 解析 Markdown，并不等于完成安全过滤。如果解析结果保留了用户输入的 `<img onerror="...">`，再将结果赋给 `innerHTML`，仍可能触发 XSS。
+
+需要根据展示需求选择处理方式：
+
+- **纯文本消息**：直接使用 `{text}` 或 `textContent`
+- **通过 `innerHTML` 展示纯文本**：先进行 HTML 转义
+- **Markdown 或富文本消息**：对最终生成的 HTML 进行安全清洗，过滤危险标签、事件属性和 URL，再渲染；不能将最终 HTML 整体转义，否则格式标签也会显示为文字
+
+存储与输出也应分开考虑：**通常保留原始内容入库，在输出位置按实际场景进行转义或清洗**，避免重复转义。上述 `htmlEncode` 适用于 HTML 文本内容，不能替代 Markdown、富文本 HTML 的安全清洗。
+
+
+
+
+2. **使用内容安全策略（CSP）**：限制可执行脚本的来源。
    ```
    Content-Security-Policy: default-src 'self'; script-src 'self' trusted-scripts.com;
    ```
 
-4. **使用 HttpOnly 标志**：防止 JavaScript 访问 cookie。
+3. **使用 HttpOnly 标志**：防止 JavaScript 访问 cookie。
    ```
    Set-Cookie: sessionid=abc123; HttpOnly; Secure
    ```
